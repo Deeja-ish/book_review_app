@@ -10,6 +10,7 @@ from rest_framework_simplejwt.views import TokenRefreshView, TokenObtainPairView
 from rest_framework.permissions import IsAuthenticated, IsAdminUser, AllowAny
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
+from .emails import send_verification_mail
 
 # create a class for user registration
 class RegistrationView(APIView):
@@ -22,15 +23,7 @@ class RegistrationView(APIView):
                 with transaction.atomic():
                     user = serializer.save()
                     code = EmailVerification.objects.create(user=user)
-
-                    send_mail(
-                        subject = "Your verification code",
-                        message = f"Your One-Time OTP PIN is {code.otp}",
-                        from_email = settings.EMAIL_BACKEND,
-                        recipient_list = [user.email],
-                        fail_silently = False,  
-                    )
-
+                    send_verification_mail(user, code.otp)
                     return Response({"status" : "success", "message" : serializer.data}, status=status.HTTP_201_CREATED)
             except Exception as e:
                 return Response({"status" : "error", "message" : str(e)})

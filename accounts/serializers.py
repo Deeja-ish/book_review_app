@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.utils import timezone
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from .emails import send_change_password_message, send_forget_password_mail
 
 class RegistrationSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True)
@@ -108,6 +109,7 @@ class ChangePasswordSerializer(serializers.Serializer):
         new_password = self.validated_data['new_password']
         user.set_password(new_password)
         user.save() 
+        send_change_password_message(user)
         return user
 
 
@@ -129,15 +131,7 @@ class ForgotPasswordSerializer(serializers.Serializer):
         user = self.validated_data['user']
         password_reset, created = PasswordForget.objects.get_or_create(user=user)
         password_reset.regenerate_otp()
-
-        send_mail(
-            subject="Password Reset OTP",
-            message = f"Your Password Rest OTP is: {password_reset.otp}",
-            from_email= "noreply@example.com",
-            recipient_list= [user.email],
-            fail_silently=False
-        )
-
+        send_forget_password_mail(user, password_reset.otp)
         return user
 
 # create a serializer to retrieve forgotten password
