@@ -17,6 +17,9 @@ class User(AbstractUser):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    USERNAME_FIELD = "email"
+    REQUIRED_FIELDS = ['username']
+
     def __str__(self):
         return f'{self.username} - {self.email}'
 
@@ -44,6 +47,11 @@ class PasswordForget(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField()
 
+    def regenerate_otp(self):
+        self.otp = f"{secrets.randbelow(1000000):06d}"
+        self.expires_at = timezone.now() + timedelta(minutes=10)
+        self.save()
+
     def save(self, *args, **kwargs):
         if not self.otp:
             self.otp = f"{secrets.randbelow(1000000):06d}"
@@ -53,4 +61,5 @@ class PasswordForget(models.Model):
 
     def __str__(self):
         return f"{self.user}"
+
     

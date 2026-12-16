@@ -6,11 +6,17 @@ from .models import Review
 from rest_framework.response import Response
 from rest_framework import status
 from books.models import Book
+from rest_framework.permissions import AllowAny, IsAuthenticated
 
 
 # Create your views here.
 # create the view to get data and post data 
 class ReviewCreateListView(APIView):
+    def get_permissions(self):
+        if self.request.method == 'GET':
+            return [AllowAny()]
+        return [IsAuthenticated()]
+        
     def get(self, request, book_id):
         try:
             book = Book.objects.get(id=book_id)
@@ -33,9 +39,13 @@ class ReviewCreateListView(APIView):
         return Response({"status" : "error", "message" : serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
 
 
-# create the view to 
+# create the view to all review by a certain user
 class ReviewDetailView(APIView):
     # view a specific review
+    def get_permissions(self):
+        if self.request.method == "GET":
+            return [AllowAny()]
+        return [IsAuthenticated()]
     def get(self, request, id):
         try:    
             review = Review.objects.get(id=id, user=request.user)
@@ -66,6 +76,7 @@ class ReviewDetailView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+# get all review form the user
 class ReviewMyListView(APIView):
     def get(self, request):
         review = Review.objects.filter(user=request.user)

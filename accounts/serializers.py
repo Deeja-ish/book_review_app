@@ -3,7 +3,8 @@ from .models import User, EmailVerification, PasswordForget
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
-from django.conf import settings
+from django.utils import timezone
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 class RegistrationSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True)
@@ -45,6 +46,10 @@ class RegistrationSerializer(serializers.ModelSerializer):
         user.set_password(password)
         user.save()
         return user
+
+# create token serializer
+class EmailTokenObtainPairSerializer(TokenObtainPairSerializer):
+    username_field = "email"
 
 # create the login serializer
 class LoginSerializer(serializers.Serializer):
@@ -122,11 +127,12 @@ class ForgotPasswordSerializer(serializers.Serializer):
 
     def save(self, **kwargs):
         user = self.validated_data['user']
-        code = PasswordForget.objects.create(user=user)
+        password_reset, created = PasswordForget.objects.get_or_create(user=user)
+        password_reset.regenerate_otp()
 
         send_mail(
             subject="Password Reset OTP",
-            message = f"Your Password Rest OTP is: {code.otp}",
+            message = f"Your Password Rest OTP is: {password_reset.otp}",
             from_email= "noreply@example.com",
             recipient_list= [user.email],
             fail_silently=False
@@ -150,7 +156,7 @@ class ResetPasswordSerializer(serializers.Serializer):
             raise serializers.ValidationError({"Email" : "Email Does not exist"})
         
         code = PasswordForget.objects.get(user=user, otp=otp)
-        if not code or str(otp) != str(code.otp):
+        if not code or str(otp) != str(code.otp) or timezone.now() > code.expires_at:
             raise serializers.ValidationError({"OTP" : "Wrong OTP "})
 
         try:

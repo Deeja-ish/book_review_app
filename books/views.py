@@ -6,11 +6,16 @@ from rest_framework.response import Response
 from rest_framework import status
 from django.db.models import Q, Avg, Count
 from common.pagination import CustomPagePaginator
+from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 # from django.core.exceptions import ObjectDoesNotExist
 
 # creating the genre views
 class GenreListCreateAPIView(APIView):
     # create the list request
+    def get_permissions(self):
+        if self.request.method == 'GET':
+            return [AllowAny()]
+        return [IsAdminUser()]
     def get(self, request):
         list_genre = Genre.objects.all()
         serilaizer = GenreSerializer(list_genre, many=True)
@@ -26,6 +31,10 @@ class GenreListCreateAPIView(APIView):
 
     
 class GenreUpdateDeteleAPIView(APIView):
+    def get_permissions(self):
+        if self.request.method == "GET":
+            return [AllowAny()]
+        return [IsAdminUser()]
     def get(self, request, id):
         try: 
             get_genre = Genre.objects.get(id=id)
@@ -45,7 +54,7 @@ class GenreUpdateDeteleAPIView(APIView):
             return Response({"status":"success", "message" :  serializer.data}, status=status.HTTP_200_OK)
         return Response({"message" : serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
 
-    # create the delete
+    # the delete endpoint
     def delete(self, request, id):
         try:
             delete_genre = Genre.objects.get(id=id)
@@ -57,6 +66,10 @@ class GenreUpdateDeteleAPIView(APIView):
 
 # creating the author view
 class AuthorListCreateView(APIView):
+    def get_permissions(self):
+        if self.request.method == "GET":
+            return [AllowAny()]
+        return [IsAdminUser()]
     def get(self, request):
         list_author = Author.objects.all()
         serializer = AuthorSerializer(list_author, many=True)
@@ -71,8 +84,17 @@ class AuthorListCreateView(APIView):
         return Response({"status" : "error", "message" : serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
 
 class AuthorUpdateDeleteView(APIView):
+    def get_permissions(self):
+        if self.request.method == "GET":
+            return [AllowAny()]
+        return [IsAdminUser()]
+
+        
     def get(self, request, id):
-        list_author = Author.objects.get(id=id)
+        try:
+            list_author = Author.objects.get(id=id)
+        except Author.DoesNotExist:
+            return Response({"status" : "error", "message" : "Not Found"}, status=status.HTTP_404_NOT_FOUND)
         serailizer = AuthorSerializer(list_author)
         return Response({"status" : "success", "message" : serailizer.data}, status=status.HTTP_200_OK)
 
@@ -85,11 +107,12 @@ class AuthorUpdateDeleteView(APIView):
         if serializer.is_valid():
             serializer.save()
             return Response({"status" : "success", "message" : serializer.data}, status=status.HTTP_200_OK)
+        return Response({"status" : "success", "message" : serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
 
     def delete(self, request, id):
         try:
             delete_author = Author.objects.get(id=id)
-        except Author.DoesNotExist():
+        except Author.DoesNotExist:
             return Response({"status" : "error", "message" : "Not Found"}, status=status.HTTP_404_NOT_FOUND)
         delete_author.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -97,12 +120,16 @@ class AuthorUpdateDeleteView(APIView):
 
 # Creating the book views 
 class BookListCreatAPIView(APIView):
+    def get_permissions(self):
+        if self.request.method == "GET":
+            return [AllowAny()]
+        return [IsAuthenticated()]
+        
     def get(self, request):
         book_list = Book.objects.select_related("author", "genre").all().annotate(
             review_count=Count("review_book"),
             average_rating = Avg("review_book__rating")
         )
-
         # search by filter 
         search = request.query_params.get("search")
         if search:
@@ -136,6 +163,11 @@ class BookListCreatAPIView(APIView):
 
 
 class BookUpdateDeleteAPIView(APIView):
+    def get_permissions(self):
+        if self.request.method == "PATCH":
+            return [IsAuthenticated()]
+        return [IsAdminUser()]
+        
     def patch(self, request, id):
         try:
             update_book = Book.objects.get(id=id)
@@ -145,9 +177,8 @@ class BookUpdateDeleteAPIView(APIView):
         if serializer.is_valid():
             serializer.save()
             return Response({"status" : "success", "message" : serializer.data}, status=status.HTTP_200_OK)
-        return Response({"status" : "success", "message" : serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
-
-    # delete a book 
+        return Response({"status" : "error", "message" : serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
+    # delete a book
     def delete(self, request, id):
         try:
             delete_book = Book.objects.get(id=id)

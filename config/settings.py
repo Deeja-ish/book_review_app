@@ -44,7 +44,8 @@ INSTALLED_APPS = [
     'common',
     'rest_framework',
     'rest_framework_simplejwt',
-    'django_filters'
+    'django_filters',
+    'rest_framework_simplejwt.token_blacklist'
 ]
 
 AUTH_USER_MODEL = "accounts.User"

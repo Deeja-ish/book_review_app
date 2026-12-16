@@ -1,5 +1,5 @@
 from .models import User, EmailVerification
-from .serializers import RegistrationSerializer, ChangePasswordSerializer, ForgotPasswordSerializer, ResetPasswordSerializer, LoginSerializer, ViewUserSerializer
+from .serializers import RegistrationSerializer, ChangePasswordSerializer, ForgotPasswordSerializer, ResetPasswordSerializer, LoginSerializer, ViewUserSerializer, EmailTokenObtainPairSerializer
 from rest_framework.views import APIView
 from rest_framework import status
 from rest_framework. response import Response
@@ -8,6 +8,8 @@ from django.conf import settings
 from django.db import transaction
 from rest_framework_simplejwt.views import TokenRefreshView, TokenObtainPairView
 from rest_framework.permissions import IsAuthenticated, IsAdminUser, AllowAny
+from django.utils import timezone
+from rest_framework_simplejwt.tokens import RefreshToken
 
 # create a class for user registration
 class RegistrationView(APIView):
@@ -39,7 +41,7 @@ class AllUserView(APIView):
     permission_classes = [IsAuthenticated, IsAdminUser]
     def get(self, request):
         users = User.objects.all()
-        serializer =ViewUserSerializer(data=users, many=True)
+        serializer =ViewUserSerializer(users, many=True)
         if serializer.is_valid():
             return Response({"status" : "success", "message" : serializer.data}, status=status.HTTP_200_OK)
         return Response({"status" : "error", "message" : serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
@@ -48,8 +50,8 @@ class AllUserView(APIView):
 class ProfileView(APIView):
     permission_classes = [IsAuthenticated]
     def get(self, request):
-        user = User.objects.get(user=self.request.user)
-        serializer = ViewUserSerializer(data=user)
+        user = request.user
+        serializer = ViewUserSerializer(user)
         if serializer.is_valid():
             return Response({"status" : "success", "message" : serializer.data}, status=status.HTTP_200_OK)
         return Response({"status" : "error", "message" : serializer.errors})
@@ -71,7 +73,7 @@ class VerifyOTPView(APIView):
             return Response({"status" : "error", "message" : "Verification details not Found"}, status=status.HTTP_400_BAD_REQUEST)
 
         # check if otp match
-        if(str(otp) != str(email_otp.otp)):
+        if(str(otp) != str(email_otp.otp)) and timezone.now() > email_otp.expires_at:
             return Response({"status" : "error", "message" : "Wrong OTP Try again"}, status=status.HTTP_400_BAD_REQUEST)
 
         user.is_verified = True
@@ -81,42 +83,45 @@ class VerifyOTPView(APIView):
 #create the login view 
 class LoginView(TokenObtainPairView):
     permission_classes = [AllowAny]
+    serializer_class = EmailTokenObtainPairSerializer
     def post(self, request, *args, **kwargs):
+        serializer = LoginSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response({"message" : "Invalid"}, status=status.HTTP_403_FORBIDDEN)
+        user = serializer.validated_data['user']
+        if not user.is_verified: 
+            return Response({"message" :"You must be verfied first"}, status=status.HTTP_400_BAD_REQUEST)
         response = super().post(request, *args, **kwargs)
-        data = request.data
-        serializer = LoginSerializer(data=data)
-        if serializer.is_valid():
-            if response.status_code == 200:
-                access_token = response.data.get("access")
-                refresh_token = response.data.get("refresh")
-                response = Response({
-                    "message" : "Login Successful"
-                }, status=status.HTTP_200_OK)
+        if response.status_code == 200:
+            access_token = response.data.get("access")
+            refresh_token = response.data.get("refresh")
+            response = Response({
+                "message" : "Login Successful"
+            }, status=status.HTTP_200_OK)
 
-                response.set_cookie(
-                    key="access",
-                    value=access_token,
-                    httponly=True,
-                    secure=False,
-                    samesite='Lax'
-                )
-                
-                response.set_cookie(
-                    key="refresh",
-                    value=refresh_token,
-                    httponly=True,
-                    secure=False,
-                    samesite='Lax'
-                )
-
+            response.set_cookie(
+                key="access",
+                value=access_token,
+                httponly=True,
+                secure=False,
+                samesite='Lax'
+            )
+                    
+            response.set_cookie(
+                key="refresh",
+                value=refresh_token,
+                httponly=True,
+                secure=False,
+                samesite='Lax'
+            )
+            
             return response
         return Response({"message" : "Login Failed"}, status=status.HTTP_400_BAD_REQUEST)
 
-
 # crete the refresh token view 
-class RefreshToken(TokenRefreshView):
+class RefreshTokenView(TokenRefreshView):
     def post(self, request, *args, **kwargs):
-        refresh_token = request.COOKIES.get("refresh_token")
+        refresh_token = request.COOKIES.get("refresh")
         if not refresh_token:
             return Response({"message" : "Refresh Token not found"}, status=status.HTTP_401_UNAUTHORIZED)
 
@@ -159,14 +164,40 @@ class ForgotPasswordView(APIView):
         if serializer.is_valid():
             serializer.save()
             return Response({"status" : "success", "message" : "Email Sent successfully"}, status=status.HTTP_200_OK)
-        return Response({"status": "error", "message" : serializer.errors}, HTTP_400_BAD_REQUEST) 
+        return Response({"status": "error", "message" : serializer.errors}, status=status.HTTP_400_BAD_REQUEST) 
 
 # create a class to reset the password
 class ResetPasswordView(APIView):
-    permission_classes[AllowAny]
+    permission_classes=[AllowAny]
     def post(self, request):
         serializer= ResetPasswordSerializer(data=request.data, context={"request" : request})
         if serializer.is_valid():
             serializer.save()
             return Response({"status": "success", "message" : "password reset successfull"},status=status.HTTP_200_OK)
         return Response({"status" : "error", "message" : serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
+
+
+# create the logout view 
+class LogoutView(APIView):
+    permission_classes = [IsAuthenticated]
+    def post(self, request, *args, **kwargs):
+        refresh_token = request.COOKIES.get("refresh")
+        if not refresh_token:
+            return Response({"message" : "You have to login first"}, status=status.HTTP_401_UNAUTHORIZED)
+
+        try:
+            token = RefreshToken(refresh_token)
+            token.blacklist()
+        except Exception:
+            return Response({"message" : "Error logging out try again"}, status=status.HTTP_400_BAD_REQUEST)
+        
+        response =  Response({'message' : "Logout Successful"}, status=status.HTTP_200_OK)
+        response.delete_cookie('refresh', path='/', samesite='Lax')
+        response.delete_cookie("access", path='/', samesite='Lax')
+
+        return response
+
+    
+    
+    
+
