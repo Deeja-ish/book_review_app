@@ -5,6 +5,7 @@ from datetime import timedelta
 from django.utils import timezone
 import random
 import secrets
+from .manager import CustomManager
 
 
 # Create your models here.
@@ -16,6 +17,8 @@ class User(AbstractUser):
     is_verified = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    objects = CustomManager()
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ['username']

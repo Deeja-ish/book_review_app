@@ -45,7 +45,8 @@ INSTALLED_APPS = [
     'rest_framework',
     'rest_framework_simplejwt',
     'django_filters',
-    'rest_framework_simplejwt.token_blacklist'
+    'rest_framework_simplejwt.token_blacklist',
+    "drf-spectacular"
 ]
 
 AUTH_USER_MODEL = "accounts.User"
@@ -61,6 +62,16 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = 'config.urls'
+
+REST_FRAMEWORKS = {
+    "DEFAULT_AUTHENTICATION_CLASSES" : (
+        "rest_framework_simplejwt.authentication.JWTAuthentication"
+    ),
+    "DEAFULT_PERMISSION_CLASSES" : (
+        "rest_framework.permissions.IsAuthenticatedOrReadOnly"
+    ),
+    "DEFAULT_SCHEMA_CLASS" : "drf_spactacular.openai.AutoSchema"
+}
 
 TEMPLATES = [
     {
@@ -139,3 +150,4 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 DEFAULT_FROM_EMAIL = "noreply@gmail.com"
 
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+

@@ -75,7 +75,7 @@ class LoginSerializer(serializers.Serializer):
 class ViewUserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        field = ["username", "first_name", "last_name", "email", "is_verified", "created_at"]
+        fields = ["username", "first_name", "last_name", "email", "is_verified", "created_at"]
 
     
 # create a change password serializer

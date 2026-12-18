@@ -35,9 +35,7 @@ class AllUserView(APIView):
     def get(self, request):
         users = User.objects.all()
         serializer =ViewUserSerializer(users, many=True)
-        if serializer.is_valid():
-            return Response({"status" : "success", "message" : serializer.data}, status=status.HTTP_200_OK)
-        return Response({"status" : "error", "message" : serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"status" : "success", "message" : serializer.data}, status=status.HTTP_200_OK)
 
 # show the data of the single user
 class ProfileView(APIView):
@@ -45,9 +43,7 @@ class ProfileView(APIView):
     def get(self, request):
         user = request.user
         serializer = ViewUserSerializer(user)
-        if serializer.is_valid():
-            return Response({"status" : "success", "message" : serializer.data}, status=status.HTTP_200_OK)
-        return Response({"status" : "error", "message" : serializer.errors})
+        return Response({"status" : "success", "message" : serializer.data}, status=status.HTTP_200_OK)
 
 # create a class to verify the user otp 
 class VerifyOTPView(APIView):
@@ -189,8 +185,3 @@ class LogoutView(APIView):
         response.delete_cookie("access", path='/', samesite='Lax')
 
         return response
-
-    
-    
-    
-
