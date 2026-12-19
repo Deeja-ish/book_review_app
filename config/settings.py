@@ -46,7 +46,7 @@ INSTALLED_APPS = [
     'rest_framework_simplejwt',
     'django_filters',
     'rest_framework_simplejwt.token_blacklist',
-    "drf-spectacular"
+    "drf_spectacular"
 ]
 
 AUTH_USER_MODEL = "accounts.User"
@@ -63,14 +63,14 @@ MIDDLEWARE = [
 
 ROOT_URLCONF = 'config.urls'
 
-REST_FRAMEWORKS = {
-    "DEFAULT_AUTHENTICATION_CLASSES" : (
-        "rest_framework_simplejwt.authentication.JWTAuthentication"
+REST_FRAMEWORK = {
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+    'DEFAULT_AUTHENTICATION_CLASSES': (
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
-    "DEAFULT_PERMISSION_CLASSES" : (
-        "rest_framework.permissions.IsAuthenticatedOrReadOnly"
+    'DEFAULT_PERMISSION_CLASSES': (
+        'rest_framework.permissions.IsAuthenticatedOrReadOnly',
     ),
-    "DEFAULT_SCHEMA_CLASS" : "drf_spactacular.openai.AutoSchema"
 }
 
 TEMPLATES = [
@@ -151,3 +151,8 @@ DEFAULT_FROM_EMAIL = "noreply@gmail.com"
 
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
+SPECTACULAR_SETTINGS = {
+    "TITLE" : "Book Review API",
+    "DESCRIPTION" : "A RESTful book review app built with django Restful framework",
+    "VERSION" : "1.0.0"
+}

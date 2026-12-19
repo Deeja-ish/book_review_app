@@ -11,10 +11,16 @@ from rest_framework.permissions import IsAuthenticated, IsAdminUser, AllowAny
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 from .emails import send_verification_mail
+from drf_spectacular.utils import extend_schema, OpenApiResponse
 
 # create a class for user registration
 class RegistrationView(APIView):
     permission_classes = [AllowAny]
+    @extend_schema(
+        request=RegistrationSerializer,
+        responses={200: RegistrationSerializer},
+        description="Register a user"
+    )
     def post(self, request):
         data = request.data
         serializer = RegistrationSerializer(data=data)
@@ -61,8 +67,11 @@ class VerifyOTPView(APIView):
         except EmailVerification.DoesNotExist:
             return Response({"status" : "error", "message" : "Verification details not Found"}, status=status.HTTP_400_BAD_REQUEST)
 
+        # check the time 
+        if timezone.now() > email_otp.expires_at:
+            return Response({"status" : "error", "message" : "OTP Expired"}, status=status.HTTP_400_BAD_REQUEST)
         # check if otp match
-        if(str(otp) != str(email_otp.otp)) and timezone.now() > email_otp.expires_at:
+        if(str(otp) != str(email_otp.otp)):
             return Response({"status" : "error", "message" : "Wrong OTP Try again"}, status=status.HTTP_400_BAD_REQUEST)
 
         user.is_verified = True
@@ -73,6 +82,28 @@ class VerifyOTPView(APIView):
 class LoginView(TokenObtainPairView):
     permission_classes = [AllowAny]
     serializer_class = EmailTokenObtainPairSerializer
+    @extend_schema(
+        summary='User Login',
+        description="""
+            Authenticate a user using email and password.
+            Requirements:
+            - User email must exist.
+            - User must have verified their email.
+            - On successful login, JWT access and refresh tokens are stored
+            in secure HttpOnly cookies.
+        """,
+        responses={
+            200: OpenApiResponse(
+                "Login successful"
+            ),
+            400: OpenApiResponse(
+                "User Email has not been verified"
+            ),
+            403:OpenApiResponse(
+                "Invalid Email or Password"
+            )
+        },
+    )
     def post(self, request, *args, **kwargs):
         serializer = LoginSerializer(data=request.data)
         if not serializer.is_valid():
